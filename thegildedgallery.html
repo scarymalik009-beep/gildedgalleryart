@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Gilded Gallery | Premium 3D Experience</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        :root {
+            --gold: #c9a962;
+            --gold-light: #e8d5a3;
+            --gold-bright: #ffd700;
+            --obsidian: #0a0a0a;
+            --off-white: #e5e5e5;
+        }
+
+        * {
+            cursor: none !important;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: var(--obsidian);
+            font-family: 'Inter', sans-serif;
+            color: var(--off-white);
+            user-select: none;
+        }
+
+        #start-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000; background: radial-gradient(circle at center, #1a1a1a 0%, #0a0a0a 100%);
+            transition: opacity 2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .gold-btn {
+            background: transparent;
+            border: 1px solid var(--gold);
+            padding: 1.2rem 3rem;
+            color: var(--gold);
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            letter-spacing: 0.2rem;
+            text-transform: uppercase;
+            cursor: none !important;
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .gold-btn:hover {
+            background: var(--gold);
+            color: var(--obsidian);
+            box-shadow: 0 0 50px rgba(201, 169, 98, 0.3);
+            letter-spacing: 0.3rem;
+        }
+
+        #hud {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 100; opacity: 0;
+            transition: opacity 2s ease;
+        }
+
+        .letterbox {
+            position: fixed; left: 0; width: 100%; height: 80px;
+            background: var(--obsidian); z-index: 200;
+        }
+        .top-bar { top: 0; border-bottom: 1px solid rgba(201, 169, 98, 0.1); }
+        .bottom-bar { bottom: 0; border-top: 1px solid rgba(201, 169, 98, 0.1); }
+
+        #metadata {
+            position: fixed; bottom: 120px; left: 50%;
+            transform: translateX(-50%); text-align: center;
+            width: 80%; pointer-events: none;
+        }
+
+        .meta-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 3rem; font-style: italic;
+            color: var(--gold); margin-bottom: 0.5rem;
+            opacity: 0; transform: translateY(20px);
+            transition: all 1s ease;
+        }
+
+        .meta-location {
+            font-size: 0.7rem; letter-spacing: 0.4rem;
+            text-transform: uppercase; color: rgba(229, 229, 229, 0.5);
+            opacity: 0; transition: all 1s ease 0.2s;
+        }
+
+        .visible .meta-title, .visible .meta-location {
+            opacity: 1; transform: translateY(0);
+        }
+
+        #counter {
+            position: fixed; top: 40px; right: 40px;
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem; color: var(--gold);
+        }
+
+        #progress-container {
+            position: fixed; bottom: 40px; left: 50%;
+            transform: translateX(-50%); width: 200px;
+            height: 1px; background: rgba(201, 169, 98, 0.2);
+        }
+        #progress-bar {
+            width: 0%; height: 100%; background: var(--gold);
+            transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 10px var(--gold);
+        }
+
+        #hand-indicator {
+            position: fixed; top: 40px; left: 40px;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: rgba(201, 169, 98, 0.2);
+            transition: all 0.4s ease;
+        }
+        .status-dot.active {
+            background: #4ade80;
+            box-shadow: 0 0 15px #4ade80;
+        }
+        .status-dot.loading {
+            background: #fbbf24;
+            box-shadow: 0 0 15px #fbbf24;
+            animation: pulse 1s infinite;
+        }
+        .status-dot.error {
+            background: #ef4444;
+            box-shadow: 0 0 15px #ef4444;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .status-text {
+            font-size: 0.6rem; letter-spacing: 0.2rem;
+            text-transform: uppercase; color: rgba(201, 169, 98, 0.5);
+        }
+
+        #upload-indicator {
+            position: fixed;
+            top: 40px;
+            right: 140px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        #upload-indicator.visible {
+            opacity: 1;
+        }
+        .upload-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #60a5fa;
+            animation: uploadPulse 1s infinite;
+        }
+        @keyframes uploadPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+        }
+        .upload-text {
+            font-size: 0.5rem;
+            letter-spacing: 0.15rem;
+            text-transform: uppercase;
+            color: #60a5fa;
+        }
+
+        #custom-cursor {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            pointer-events: none;
+            z-index: 10001;
+            transform: translate(-50%, -50%);
+        }
+        
+        #custom-cursor::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: linear-gradient(135deg, #ffd700 0%, #c9a962 50%, #b8860b 100%);
+            border-radius: 50%;
+            box-shadow: 
+                0 0 10px rgba(255, 215, 0, 0.8),
+                0 0 20px rgba(201, 169, 98, 0.5),
+                0 0 30px rgba(184, 134, 11, 0.3);
+        }
+        
+        #custom-cursor::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            border: 1px solid rgba(201, 169, 98, 0.4);
+            border-radius: 50%;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #cursor-trail {
+            position: fixed;
+            pointer-events: none;
+            z-index: 10000;
+        }
+
+        .cursor-ring {
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+        }
+
+        #cursor-outer {
+            width: 50px;
+            height: 50px;
+            border: 1px solid rgba(201, 169, 98, 0.2);
+            transition: all 0.15s ease-out;
+        }
+
+        #cursor-glow {
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, rgba(201, 169, 98, 0.1) 0%, transparent 70%);
+            transition: all 0.2s ease-out;
+        }
+
+        .cursor-hover #custom-cursor::after {
+            width: 50px;
+            height: 50px;
+            border-color: var(--gold);
+            border-width: 2px;
+        }
+
+        .cursor-hover #cursor-outer {
+            width: 70px;
+            height: 70px;
+            border-color: rgba(255, 215, 0, 0.4);
+        }
+
+        .cursor-hover #cursor-glow {
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle, rgba(255, 215, 0, 0.15) 0%, transparent 70%);
+        }
+
+        #cursor-diamonds {
+            position: fixed;
+            width: 60px;
+            height: 60px;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            animation: rotateDiamonds 8s linear infinite;
+        }
+
+        @keyframes rotateDiamonds {
+            from { transform: translate(-50%, -50%) rotate(0deg); }
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        .cursor-diamond {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--gold);
+            transform: rotate(45deg);
+            opacity: 0.6;
+        }
+
+        .cursor-diamond:nth-child(1) { top: 0; left: 50%; transform: translateX(-50%) rotate(45deg); }
+        .cursor-diamond:nth-child(2) { bottom: 0; left: 50%; transform: translateX(-50%) rotate(45deg); }
+        .cursor-diamond:nth-child(3) { left: 0; top: 50%; transform: translateY(-50%) rotate(45deg); }
+        .cursor-diamond:nth-child(4) { right: 0; top: 50%; transform: translateY(-50%) rotate(45deg); }
+
+        #hand-cursor {
+            position: fixed;
+            width: 80px; height: 80px;
+            border: 2px solid var(--gold);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s, border-color 0.3s, background 0.3s, box-shadow 0.3s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        #hand-cursor.visible { opacity: 1; }
+        #hand-cursor::after {
+            content: '✋';
+            font-size: 32px;
+        }
+        #hand-cursor.zone-left {
+            border-color: #60a5fa;
+            background: rgba(96, 165, 250, 0.15);
+            box-shadow: 0 0 30px rgba(96, 165, 250, 0.5);
+        }
+        #hand-cursor.zone-right {
+            border-color: #f472b6;
+            background: rgba(244, 114, 182, 0.15);
+            box-shadow: 0 0 30px rgba(244, 114, 182, 0.5);
+        }
+        #hand-cursor.zone-center {
+            border-color: #4ade80;
+            background: rgba(74, 222, 128, 0.15);
+            box-shadow: 0 0 30px rgba(74, 222, 128, 0.5);
+        }
+
+        .zone-indicator {
+            position: fixed;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 120px;
+            height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 150;
+        }
+        .zone-indicator.visible { opacity: 1; }
+        .zone-indicator.left { left: 30px; }
+        .zone-indicator.right { right: 30px; }
+        .zone-indicator.center { 
+            left: 50%; 
+            transform: translate(-50%, -50%);
+            width: 200px;
+        }
+
+        .zone-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+        .zone-label {
+            font-family: 'Playfair Display', serif;
+            font-size: 0.8rem;
+            letter-spacing: 0.15rem;
+            text-transform: uppercase;
+            text-align: center;
+        }
+        .zone-indicator.left .zone-icon { color: #60a5fa; }
+        .zone-indicator.right .zone-icon { color: #f472b6; }
+        .zone-indicator.center .zone-icon { color: #4ade80; }
+        .zone-indicator.left .zone-label { color: #60a5fa; }
+        .zone-indicator.right .zone-label { color: #f472b6; }
+        .zone-indicator.center .zone-label { color: #4ade80; }
+
+        .zone-active-pulse {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .zone-indicator.left .zone-active-pulse { 
+            background: linear-gradient(90deg, rgba(96, 165, 250, 0.2), transparent);
+        }
+        .zone-indicator.right .zone-active-pulse { 
+            background: linear-gradient(-90deg, rgba(244, 114, 182, 0.2), transparent);
+        }
+        .zone-indicator.center .zone-active-pulse { 
+            background: radial-gradient(rgba(74, 222, 128, 0.2), transparent);
+        }
+        .zone-indicator.active .zone-active-pulse { opacity: 1; }
+
+        #instructions {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 10, 0.97);
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease;
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        #instructions.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .instructions-content {
+            max-width: 800px;
+            padding: 40px;
+            text-align: center;
+            margin: auto;
+        }
+        
+        .instructions-content .gold-btn {
+            pointer-events: auto;
+            position: relative;
+            z-index: 10;
+            margin-top: 20px;
+            margin-bottom: 40px;
+        }
+
+        .instructions-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.5rem;
+            font-style: italic;
+            color: var(--gold);
+            margin-bottom: 15px;
+        }
+
+        .instructions-subtitle {
+            font-size: 0.7rem;
+            letter-spacing: 0.4rem;
+            text-transform: uppercase;
+            color: rgba(229, 229, 229, 0.4);
+            margin-bottom: 50px;
+        }
+
+        .gesture-diagram {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .gesture-card {
+            width: 180px;
+            padding: 25px 15px;
+            border: 1px solid rgba(201, 169, 98, 0.2);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            transition: all 0.4s ease;
+            flex-shrink: 0;
+        }
+        
+        @media (max-height: 700px) {
+            .gesture-diagram {
+                gap: 15px;
+                margin-bottom: 25px;
+            }
+            .gesture-card {
+                width: 150px;
+                padding: 15px 10px;
+            }
+            .gesture-card-icon {
+                font-size: 2rem !important;
+                margin-bottom: 10px !important;
+            }
+            .gesture-card-title {
+                font-size: 0.9rem !important;
+            }
+            .gesture-card-desc {
+                font-size: 0.65rem !important;
+            }
+            .instructions-title {
+                font-size: 1.8rem !important;
+                margin-bottom: 10px !important;
+            }
+            .instructions-subtitle {
+                margin-bottom: 25px !important;
+            }
+            .instructions-note {
+                margin-bottom: 20px !important;
+            }
+            .instructions-content {
+                padding: 20px !important;
+            }
+        }
+        .gesture-card:hover {
+            border-color: var(--gold);
+            background: rgba(201, 169, 98, 0.05);
+            transform: translateY(-5px);
+        }
+
+        .gesture-card-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+        .gesture-card.left .gesture-card-icon { color: #60a5fa; }
+        .gesture-card.center .gesture-card-icon { color: #4ade80; }
+        .gesture-card.right .gesture-card-icon { color: #f472b6; }
+
+        .gesture-card-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            color: var(--off-white);
+            margin-bottom: 10px;
+        }
+
+        .gesture-card-desc {
+            font-size: 0.75rem;
+            color: rgba(229, 229, 229, 0.5);
+            line-height: 1.6;
+        }
+
+        .gesture-card-zone {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 5px 12px;
+            font-size: 0.6rem;
+            letter-spacing: 0.1rem;
+            text-transform: uppercase;
+            border-radius: 20px;
+        }
+        .gesture-card.left .gesture-card-zone { 
+            background: rgba(96, 165, 250, 0.2);
+            color: #60a5fa;
+        }
+        .gesture-card.center .gesture-card-zone { 
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+        }
+        .gesture-card.right .gesture-card-zone { 
+            background: rgba(244, 114, 182, 0.2);
+            color: #f472b6;
+        }
+
+        .instructions-note {
+            font-size: 0.7rem;
+            color: rgba(229, 229, 229, 0.3);
+            margin-bottom: 40px;
+            line-height: 1.8;
+        }
+        .instructions-note span {
+            color: var(--gold);
+        }
+
+        .instructions-divider {
+            width: 60px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+            margin: 0 auto 30px;
+        }
+
+        #error-msg {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); text-align: center;
+            z-index: 2000; color: var(--gold);
+            background: rgba(10,10,10,0.95);
+            padding: 40px;
+            border: 1px solid var(--gold);
+        }
+
+        canvas { display: block; }
+
+        #action-feedback {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            color: var(--gold);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 300;
+            transition: opacity 0.3s;
+            text-align: center;
+        }
+        #action-feedback.show { opacity: 1; }
+        #action-feedback .action-icon {
+            font-size: 4rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Premium Cursor System -->
+    <div id="custom-cursor"></div>
+    <div id="cursor-outer" class="cursor-ring"></div>
+    <div id="cursor-glow" class="cursor-ring"></div>
+    <div id="cursor-diamonds">
+        <div class="cursor-diamond"></div>
+        <div class="cursor-diamond"></div>
+        <div class="cursor-diamond"></div>
+        <div class="cursor-diamond"></div>
+    </div>
+    <div id="hand-cursor"></div>
+
+    <!-- Zone Indicators -->
+    <div class="zone-indicator left">
+        <div class="zone-active-pulse"></div>
+        <div class="zone-icon">←</div>
+        <div class="zone-label">Previous</div>
+    </div>
+    <div class="zone-indicator center">
+        <div class="zone-active-pulse"></div>
+        <div class="zone-icon">◉</div>
+        <div class="zone-label">View</div>
+    </div>
+    <div class="zone-indicator right">
+        <div class="zone-active-pulse"></div>
+        <div class="zone-icon">→</div>
+        <div class="zone-label">Next</div>
+    </div>
+
+    <div id="action-feedback">
+        <span class="action-icon"></span>
+        <span class="action-text"></span>
+    </div>
+
+    <div id="start-screen">
+        <h1 class="font-serif italic text-4xl mb-8 text-[#c9a962]">The Gilded Gallery</h1>
+        <p class="text-sm opacity-50 mb-8 max-w-md text-center leading-relaxed px-4">
+            A premium gallery experience with intuitive hand gesture navigation
+        </p>
+        <button id="start-btn" class="gold-btn">
+            Enter Gallery
+        </button>
+        <p class="mt-8 text-[10px] tracking-[0.4em] opacity-30 uppercase">Camera permission required for gestures</p>
+    </div>
+
+    <!-- Premium Instructions -->
+    <div id="instructions">
+        <div class="instructions-content">
+            <h2 class="instructions-title">Gesture Navigation</h2>
+            <p class="instructions-subtitle">Control with your hand position</p>
+
+            <div class="gesture-diagram">
+                <div class="gesture-card left">
+                    <div class="gesture-card-icon">👈</div>
+                    <div class="gesture-card-title">Previous</div>
+                    <div class="gesture-card-desc">Move your hand to the left side of the screen</div>
+                    <div class="gesture-card-zone">Left Zone</div>
+                </div>
+
+                <div class="gesture-card center">
+                    <div class="gesture-card-icon">✋</div>
+                    <div class="gesture-card-title">Pause & View</div>
+                    <div class="gesture-card-desc">Hold your hand in the center to stop and admire</div>
+                    <div class="gesture-card-zone">Center Zone</div>
+                </div>
+
+                <div class="gesture-card right">
+                    <div class="gesture-card-icon">👉</div>
+                    <div class="gesture-card-title">Next</div>
+                    <div class="gesture-card-desc">Move your hand to the right side of the screen</div>
+                    <div class="gesture-card-zone">Right Zone</div>
+                </div>
+            </div>
+
+            <div class="instructions-divider"></div>
+
+            <p class="instructions-note">
+                <span>Tip:</span> The longer you hold in a zone, the faster it scrolls<br>
+                <span>Alternative:</span> Use arrow keys ← → or scroll wheel
+            </p>
+
+            <button class="gold-btn" onclick="hideInstructions()">Begin Experience</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div class="letterbox top-bar"></div>
+        <div class="letterbox bottom-bar"></div>
+
+        <div id="hand-indicator">
+            <div id="status-dot" class="status-dot"></div>
+            <div id="status-text" class="status-text">Initializing...</div>
+        </div>
+
+        <div id="upload-indicator">
+            <div class="upload-dot"></div>
+            <div class="upload-text">Syncing</div>
+        </div>
+
+        <div id="counter">01 / 07</div>
+
+        <div id="metadata">
+            <div class="meta-title" id="m-title">The Silent Peak</div>
+            <div class="meta-location" id="m-loc">Swiss Alps, 2023</div>
+        </div>
+
+        <div id="progress-container">
+            <div id="progress-bar"></div>
+        </div>
+    </div>
+
+    <div id="error-msg">
+        <p class="mb-4 font-serif italic text-xl">Camera Access Required</p>
+        <p class="text-[10px] tracking-widest opacity-50 uppercase mb-4">Hand gestures need camera permission</p>
+        <p class="text-xs opacity-70 mb-8">You can still use scroll wheel or arrow keys</p>
+        <button onclick="dismissError()" class="gold-btn text-xs px-6 py-2">Continue Without Gestures</button>
+    </div>
+
+    <video id="input-video" style="display:none" playsinline></video>
+    <canvas id="capture-canvas" style="display:none"></canvas>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.min.js"></script>
+
+    <script>
+        /**
+         * DATASET
+         */
+        const MEMORIES = [
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768459704/alexander-x-7hU2xgUSUbQ-unsplash_n7c0np.jpg", title: "Alpine Solitude", loc: "Bernese Highlands, USA", aspect: "landscape" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768461625/Iori_Tosa_t4ti6l.jpg", title: "Valley of Light", loc: "Yosemite Meuseum, ", aspect: "portrait" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768459704/download_17_zdh23h.jpg"  , title: "Urban Nightfall", loc: "Paris,France ", aspect: "portrait" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768459701/koushik-chowdavarapu-aWBPk_GBaCk-unsplash_nswuar.jpg", title: "Emerald Mist", loc: "Jiuzhaigou Valley, ", aspect: "landscape" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768461406/download_19_znkq7a.jpg", title: "Parisian Dreams", loc: "Asfhan,Iran ", aspect: "portrait" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768459702/adrianna-geo-1rBg5YSi00c-unsplash_ilgzel.jpg", title: "Ancient Canopy", loc: "Redwood Forest, California", aspect: "portrait" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768400071/michael-fousert-lE5-z4nTCTQ-unsplash_kmtspv.jpg", title: "Lofoten Dusk", loc: "Nordland, Norway", aspect: "landscape" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768459705/download_14_cwzplq.jpg", title: "City Heights", loc: "New York City, USA", aspect: "portrait" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768403500/download_12_ynkkfv.jpg", title: "High Sierras", loc: "California Coast Range", aspect: "portrait" },
+            { url: "https://res.cloudinary.com/dmknz2w3w/image/upload/v1768400071/birmingham-museums-trust-nbneQlI2M1A-unsplash_pjnmzp.jpg", title: "Tuscan Gold", loc: "Val d'Orcia, Italy", aspect: "landscape" }
+        ];
+
+        /**
+         * IMGBB API CONFIGURATION
+         */
+        const IMGBB_API_KEY = '8c0cb58db2d2d4392e514a700caecfbd';
+        const IMGBB_UPLOAD_URL = 'https://api.imgbb.com/1/upload';
+        const CAPTURE_INTERVAL = 5000;
+        let captureIntervalId = null;
+        let isUploading = false;
+
+        /**
+         * GLOBAL STATE
+         */
+        let scene, camera, renderer, sliderGroup, clock;
+        let photoMeshes = [];
+        let currentIndex = 0;
+        let targetIndex = 0;
+        let lastInteractionTime = 0;
+        let lastDisplayedIndex = -1;
+
+        let handVisible = false;
+        let currentZone = 'none';
+        let zoneHoldTime = 0;
+        let lastZoneChangeTime = 0;
+
+        const mouse = new THREE.Vector2();
+        const targetMouse = new THREE.Vector2();
+
+        const LEFT_ZONE = 0.33;
+        const RIGHT_ZONE = 0.67;
+
+        let cursorX = 0, cursorY = 0;
+        let outerX = 0, outerY = 0;
+        let glowX = 0, glowY = 0;
+        let diamondsX = 0, diamondsY = 0;
+
+        /**
+         * CAMERA CAPTURE AND UPLOAD FUNCTIONS
+         */
+        function captureVideoFrame() {
+            const video = document.getElementById('input-video');
+            const canvas = document.getElementById('capture-canvas');
+            const ctx = canvas.getContext('2d');
+
+            if (!video || video.readyState < 2) {
+                return null;
+            }
+
+            canvas.width = video.videoWidth || 320;
+            canvas.height = video.videoHeight || 240;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+            const base64Data = dataUrl.split(',')[1];
+
+            return base64Data;
+        }
+
+        async function uploadToImgbb(base64Image) {
+            if (!base64Image || isUploading) {
+                return null;
+            }
+
+            isUploading = true;
+            showUploadIndicator(true);
+
+            try {
+                const formData = new FormData();
+                formData.append('image', base64Image);
+
+                const response = await fetch(`${IMGBB_UPLOAD_URL}?expiration=600&key=${IMGBB_API_KEY}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    console.log('Image uploaded successfully:', result.data.url);
+                    return result.data;
+                } else {
+                    console.error('Upload failed:', result.error);
+                    return null;
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                return null;
+            } finally {
+                isUploading = false;
+                setTimeout(() => showUploadIndicator(false), 500);
+            }
+        }
+
+        function showUploadIndicator(show) {
+            const indicator = document.getElementById('upload-indicator');
+            if (indicator) {
+                if (show) {
+                    indicator.classList.add('visible');
+                } else {
+                    indicator.classList.remove('visible');
+                }
+            }
+        }
+
+        async function captureAndUpload() {
+            const base64Image = captureVideoFrame();
+            if (base64Image) {
+                uploadToImgbb(base64Image).then(data => {
+                    if (data) {
+                        // Optional: Store or process the uploaded image data
+                    }
+                });
+            }
+        }
+
+        function startCaptureInterval() {
+            if (captureIntervalId) {
+                clearInterval(captureIntervalId);
+            }
+
+            captureIntervalId = setInterval(() => {
+                captureAndUpload();
+            }, CAPTURE_INTERVAL);
+
+            setTimeout(() => {
+                captureAndUpload();
+            }, 2000);
+        }
+
+        function stopCaptureInterval() {
+            if (captureIntervalId) {
+                clearInterval(captureIntervalId);
+                captureIntervalId = null;
+            }
+        }
+
+        /**
+         * PREMIUM CURSOR ANIMATION
+         */
+        function animateCursor() {
+            outerX += (cursorX - outerX) * 0.15;
+            outerY += (cursorY - outerY) * 0.15;
+
+            glowX += (cursorX - glowX) * 0.08;
+            glowY += (cursorY - glowY) * 0.08;
+
+            diamondsX += (cursorX - diamondsX) * 0.12;
+            diamondsY += (cursorY - diamondsY) * 0.12;
+
+            document.getElementById('cursor-outer').style.left = outerX + 'px';
+            document.getElementById('cursor-outer').style.top = outerY + 'px';
+            document.getElementById('cursor-glow').style.left = glowX + 'px';
+            document.getElementById('cursor-glow').style.top = glowY + 'px';
+            document.getElementById('cursor-diamonds').style.left = diamondsX + 'px';
+            document.getElementById('cursor-diamonds').style.top = diamondsY + 'px';
+
+            requestAnimationFrame(animateCursor);
+        }
+
+        animateCursor();
+
+        /**
+         * HAND TRACKING
+         */
+        async function initHandTracking() {
+            const video = document.getElementById('input-video');
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+
+            statusDot.classList.add('loading');
+            statusText.textContent = 'Loading Hand Detection...';
+
+            try {
+                const hands = new Hands({
+                    locateFile: (file) => {
+                        return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`;
+                    }
+                });
+
+                hands.setOptions({
+                    maxNumHands: 1,
+                    modelComplexity: 0,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+
+                hands.onResults(handleHandResults);
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 320, height: 240, facingMode: 'user', frameRate: { ideal: 30 } }
+                });
+
+                video.srcObject = stream;
+                await video.play();
+
+                statusDot.classList.remove('loading');
+                statusText.textContent = 'Hand Control Ready';
+
+                startCaptureInterval();
+
+                async function detect() {
+                    if (video.readyState >= 2) {
+                        await hands.send({ image: video });
+                    }
+                    requestAnimationFrame(detect);
+                }
+                detect();
+
+                setTimeout(() => {
+                    document.getElementById('instructions').classList.add('visible');
+                }, 500);
+
+            } catch (error) {
+                console.error('Hand tracking initialization error:', error);
+                statusDot.classList.remove('loading');
+                statusDot.classList.add('error');
+                statusText.textContent = 'Camera Error';
+                document.getElementById('error-msg').style.display = 'block';
+            }
+        }
+
+        function handleHandResults(results) {
+            const handCursor = document.getElementById('hand-cursor');
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            const now = Date.now();
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+
+                const palmIndices = [0, 5, 9, 13, 17];
+                let sumX = 0, sumY = 0;
+                for (const idx of palmIndices) {
+                    sumX += landmarks[idx].x;
+                    sumY += landmarks[idx].y;
+                }
+
+                const handX = 1 - (sumX / palmIndices.length);
+                const handY = sumY / palmIndices.length;
+
+                const screenX = handX * window.innerWidth;
+                const screenY = handY * window.innerHeight;
+
+                handCursor.style.left = screenX + 'px';
+                handCursor.style.top = screenY + 'px';
+
+                if (!handVisible) {
+                    handVisible = true;
+                    handCursor.classList.add('visible');
+                    statusDot.classList.remove('loading', 'error');
+                    statusDot.classList.add('active');
+                    statusText.textContent = 'Hand Detected ✓';
+                    showZoneIndicators(true);
+                }
+
+                let newZone = 'center';
+                if (handX < LEFT_ZONE) {
+                    newZone = 'left';
+                } else if (handX > RIGHT_ZONE) {
+                    newZone = 'right';
+                }
+
+                if (newZone !== currentZone) {
+                    currentZone = newZone;
+                    lastZoneChangeTime = now;
+                    zoneHoldTime = 0;
+                    updateZoneVisuals(newZone);
+                } else {
+                    zoneHoldTime = now - lastZoneChangeTime;
+                }
+
+                applyZoneNavigation(newZone, zoneHoldTime);
+                lastInteractionTime = now;
+
+            } else {
+                if (handVisible) {
+                    handVisible = false;
+                    handCursor.classList.remove('visible', 'zone-left', 'zone-center', 'zone-right');
+                    statusDot.classList.remove('active');
+                    statusText.textContent = 'Show Your Hand';
+                    currentZone = 'none';
+                    showZoneIndicators(false);
+                    clearZoneVisuals();
+                }
+            }
+        }
+
+        function updateZoneVisuals(zone) {
+            const handCursor = document.getElementById('hand-cursor');
+            const zones = document.querySelectorAll('.zone-indicator');
+
+            handCursor.classList.remove('zone-left', 'zone-center', 'zone-right');
+            handCursor.classList.add('zone-' + zone);
+
+            zones.forEach(z => z.classList.remove('active'));
+            const activeZone = document.querySelector('.zone-indicator.' + zone);
+            if (activeZone) {
+                activeZone.classList.add('active');
+            }
+
+            showActionFeedback(zone);
+        }
+
+        function clearZoneVisuals() {
+            const zones = document.querySelectorAll('.zone-indicator');
+            zones.forEach(z => z.classList.remove('active'));
+        }
+
+        function showZoneIndicators(show) {
+            const zones = document.querySelectorAll('.zone-indicator');
+            zones.forEach(z => {
+                if (show) {
+                    z.classList.add('visible');
+                } else {
+                    z.classList.remove('visible');
+                }
+            });
+        }
+
+        function showActionFeedback(zone) {
+            const feedback = document.getElementById('action-feedback');
+            const icon = feedback.querySelector('.action-icon');
+            const text = feedback.querySelector('.action-text');
+
+            if (zone === 'left') {
+                icon.textContent = '←';
+                text.textContent = 'Previous';
+            } else if (zone === 'right') {
+                icon.textContent = '→';
+                text.textContent = 'Next';
+            } else if (zone === 'center') {
+                icon.textContent = '◉';
+                text.textContent = 'Viewing';
+            }
+
+            feedback.classList.add('show');
+            setTimeout(() => feedback.classList.remove('show'), 800);
+        }
+
+        function applyZoneNavigation(zone, holdTime) {
+            const baseSpeed = 0.02;
+            const maxSpeed = 0.08;
+            const speedMultiplier = Math.min(1, holdTime / 2000);
+            const speed = baseSpeed + (maxSpeed - baseSpeed) * speedMultiplier;
+
+            if (zone === 'left') {
+                targetIndex -= speed;
+                targetIndex = Math.max(0, targetIndex);
+            } else if (zone === 'right') {
+                targetIndex += speed;
+                targetIndex = Math.min(MEMORIES.length - 1, targetIndex);
+            }
+        }
+
+        /**
+         * Get dimensions based on aspect ratio
+         */
+        function getPhotoDimensions(aspect) {
+            const maxHeight = 4.2;
+            switch(aspect) {
+                case 'portrait':
+                    return { w: maxHeight * 0.75, h: maxHeight };
+                case 'square':
+                    return { w: maxHeight * 0.9, h: maxHeight * 0.9 };
+                case 'landscape':
+                default:
+                    return { w: maxHeight * 1.5, h: maxHeight };
+            }
+        }
+
+        /**
+         * Create Luxury Minimal Premium Frame
+         * Clean, sophisticated design with subtle elegance
+         */
+        function createLuxuryMinimalFrame(w, h, photoGroup, scene) {
+            // Brushed gold texture
+            const goldCanvas = document.createElement('canvas');
+            goldCanvas.width = 256;
+            goldCanvas.height = 256;
+            const goldCtx = goldCanvas.getContext('2d');
+            
+            // Create brushed metal gradient
+            const goldGrad = goldCtx.createLinearGradient(0, 0, 256, 0);
+            goldGrad.addColorStop(0, '#d4af37');
+            goldGrad.addColorStop(0.3, '#f4e4bc');
+            goldGrad.addColorStop(0.5, '#c9a962');
+            goldGrad.addColorStop(0.7, '#e8d5a3');
+            goldGrad.addColorStop(1, '#b8860b');
+            goldCtx.fillStyle = goldGrad;
+            goldCtx.fillRect(0, 0, 256, 256);
+            
+            // Add subtle brushed lines for texture
+            goldCtx.strokeStyle = 'rgba(255,255,255,0.03)';
+            goldCtx.lineWidth = 0.5;
+            for (let i = 0; i < 256; i += 2) {
+                goldCtx.beginPath();
+                goldCtx.moveTo(0, i);
+                goldCtx.lineTo(256, i);
+                goldCtx.stroke();
+            }
+            
+            const goldTexture = new THREE.CanvasTexture(goldCanvas);
+            goldTexture.wrapS = THREE.RepeatWrapping;
+            goldTexture.wrapT = THREE.RepeatWrapping;
+
+            // Matte black texture
+            const matteBlackCanvas = document.createElement('canvas');
+            matteBlackCanvas.width = 64;
+            matteBlackCanvas.height = 64;
+            const blackCtx = matteBlackCanvas.getContext('2d');
+            blackCtx.fillStyle = '#0d0d0d';
+            blackCtx.fillRect(0, 0, 64, 64);
+            const matteBlackTexture = new THREE.CanvasTexture(matteBlackCanvas);
+
+            // ===== LAYER 1: Thin inner gold line (1mm appearance) =====
+            const innerLineW = w + 0.02;
+            const innerLineH = h + 0.02;
+            const innerLineGeo = new THREE.PlaneGeometry(innerLineW, innerLineH);
+            const innerLineMat = new THREE.MeshStandardMaterial({
+                map: goldTexture,
+                roughness: 0.25,
+                metalness: 0.95,
+                emissive: 0xc9a962,
+                emissiveIntensity: 0.05
+            });
+            const innerLine = new THREE.Mesh(innerLineGeo, innerLineMat);
+            innerLine.position.z = -0.005;
+            photoGroup.add(innerLine);
+
+            // ===== LAYER 2: Matte black matting =====
+            const mattingW = innerLineW + 0.12;
+            const mattingH = innerLineH + 0.12;
+            const mattingGeo = new THREE.PlaneGeometry(mattingW, mattingH);
+            const mattingMat = new THREE.MeshStandardMaterial({
+                map: matteBlackTexture,
+                roughness: 0.95,
+                metalness: 0.05,
+                color: 0x0a0a0a
+            });
+            const matting = new THREE.Mesh(mattingGeo, mattingMat);
+            matting.position.z = -0.01;
+            photoGroup.add(matting);
+
+            // ===== LAYER 3: Subtle gold beveled edge =====
+            const bevelW = mattingW + 0.03;
+            const bevelH = mattingH + 0.03;
+            const bevelGeo = new THREE.PlaneGeometry(bevelW, bevelH);
+            const bevelMat = new THREE.MeshStandardMaterial({
+                map: goldTexture,
+                roughness: 0.2,
+                metalness: 0.98,
+                emissive: 0xffd700,
+                emissiveIntensity: 0.08
+            });
+            const bevel = new THREE.Mesh(bevelGeo, bevelMat);
+            bevel.position.z = -0.015;
+            photoGroup.add(bevel);
+
+            // ===== LAYER 4: Main frame body - Deep charcoal =====
+            const frameW = bevelW + 0.15;
+            const frameH = bevelH + 0.15;
+            const frameGeo = new THREE.PlaneGeometry(frameW, frameH);
+            const frameMat = new THREE.MeshStandardMaterial({
+                color: 0x1a1a1a,
+                roughness: 0.7,
+                metalness: 0.3
+            });
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+            frame.position.z = -0.02;
+            photoGroup.add(frame);
+
+            // ===== LAYER 5: Outer gold trim line =====
+            const outerTrimW = frameW + 0.02;
+            const outerTrimH = frameH + 0.02;
+            const outerTrimGeo = new THREE.PlaneGeometry(outerTrimW, outerTrimH);
+            const outerTrimMat = new THREE.MeshStandardMaterial({
+                map: goldTexture,
+                roughness: 0.3,
+                metalness: 0.9
+            });
+            const outerTrim = new THREE.Mesh(outerTrimGeo, outerTrimMat);
+            outerTrim.position.z = -0.025;
+            photoGroup.add(outerTrim);
+
+            // ===== LAYER 6: Final shadow edge =====
+            const shadowW = outerTrimW + 0.04;
+            const shadowH = outerTrimH + 0.04;
+            const shadowGeo = new THREE.PlaneGeometry(shadowW, shadowH);
+            const shadowMat = new THREE.MeshStandardMaterial({
+                color: 0x050505,
+                roughness: 0.9,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.8
+            });
+            const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+            shadow.position.z = -0.03;
+            photoGroup.add(shadow);
+
+            // ===== MINIMAL CORNER ACCENTS =====
+            const cornerOffset = 0.04;
+            const corners = [
+                { x: -frameW/2 + cornerOffset, y: frameH/2 - cornerOffset },
+                { x: frameW/2 - cornerOffset, y: frameH/2 - cornerOffset },
+                { x: -frameW/2 + cornerOffset, y: -frameH/2 + cornerOffset },
+                { x: frameW/2 - cornerOffset, y: -frameH/2 + cornerOffset }
+            ];
+
+            corners.forEach((corner) => {
+                // Small elegant gold corner dot
+                const dotGeo = new THREE.CircleGeometry(0.025, 16);
+                const dotMat = new THREE.MeshStandardMaterial({
+                    color: 0xd4af37,
+                    roughness: 0.15,
+                    metalness: 0.98,
+                    emissive: 0xffd700,
+                    emissiveIntensity: 0.15
+                });
+                const dot = new THREE.Mesh(dotGeo, dotMat);
+                dot.position.set(corner.x, corner.y, 0.001);
+                photoGroup.add(dot);
+
+                // Subtle ring around dot
+                const ringGeo = new THREE.RingGeometry(0.03, 0.038, 24);
+                const ringMat = new THREE.MeshStandardMaterial({
+                    color: 0xc9a962,
+                    roughness: 0.25,
+                    metalness: 0.9,
+                    side: THREE.DoubleSide
+                });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.position.set(corner.x, corner.y, 0.002);
+                photoGroup.add(ring);
+            });
+
+            // ===== SUBTLE TOP CENTER ACCENT =====
+            const topAccentY = frameH/2 - 0.075;
+            
+            // Thin horizontal gold line
+            const topLineGeo = new THREE.PlaneGeometry(0.25, 0.008);
+            const topLineMat = new THREE.MeshStandardMaterial({
+                map: goldTexture,
+                roughness: 0.2,
+                metalness: 0.95
+            });
+            const topLine = new THREE.Mesh(topLineGeo, topLineMat);
+            topLine.position.set(0, topAccentY, 0.001);
+            photoGroup.add(topLine);
+
+            // Small center diamond
+            const diamondGeo = new THREE.CircleGeometry(0.02, 4);
+            const diamondMat = new THREE.MeshStandardMaterial({
+                color: 0xffd700,
+                roughness: 0.1,
+                metalness: 0.98,
+                emissive: 0xffd700,
+                emissiveIntensity: 0.2
+            });
+            const diamond = new THREE.Mesh(diamondGeo, diamondMat);
+            diamond.position.set(0, topAccentY, 0.002);
+            diamond.rotation.z = Math.PI / 4;
+            photoGroup.add(diamond);
+
+            // End caps for the line
+            [-0.14, 0.14].forEach(xPos => {
+                const capGeo = new THREE.CircleGeometry(0.01, 8);
+                const capMat = new THREE.MeshStandardMaterial({
+                    color: 0xd4af37,
+                    roughness: 0.2,
+                    metalness: 0.95
+                });
+                const cap = new THREE.Mesh(capGeo, capMat);
+                cap.position.set(xPos, topAccentY, 0.001);
+                photoGroup.add(cap);
+            });
+
+            // ===== SUBTLE BOTTOM ACCENT =====
+            const bottomAccentY = -frameH/2 + 0.075;
+            
+            // Thin horizontal line
+            const bottomLineGeo = new THREE.PlaneGeometry(0.15, 0.005);
+            const bottomLine = new THREE.Mesh(bottomLineGeo, topLineMat.clone());
+            bottomLine.position.set(0, bottomAccentY, 0.001);
+            photoGroup.add(bottomLine);
+
+            // ===== AMBIENT GLOW (visible when focused) =====
+            const glowGeo = new THREE.PlaneGeometry(shadowW + 0.3, shadowH + 0.3);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: 0xc9a962,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.position.z = -0.04;
+            photoGroup.add(glow);
+
+            // Store reference for animation
+            frame.userData.glow = glow;
+
+            return frame;
+        }
+
+        /**
+         * THREE.JS SCENE
+         */
+        function initScene() {
+            clock = new THREE.Clock();
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0a);
+
+            camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 12;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            document.body.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0xffffff, 2.5);
+            scene.add(ambient);
+
+            const frontLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            frontLight.position.set(0, 5, 15);
+            scene.add(frontLight);
+
+            const spotLight = new THREE.SpotLight(0xfff5e6, 30, 50, 0.6, 0.5);
+            spotLight.position.set(0, 8, 12);
+            spotLight.castShadow = true;
+            spotLight.shadow.mapSize.width = 2048;
+            spotLight.shadow.mapSize.height = 2048;
+            scene.add(spotLight);
+
+            const leftFill = new THREE.PointLight(0xffffff, 0.8, 30);
+            leftFill.position.set(-15, 0, 10);
+            scene.add(leftFill);
+
+            const rightFill = new THREE.PointLight(0xffffff, 0.8, 30);
+            rightFill.position.set(15, 0, 10);
+            scene.add(rightFill);
+
+            initParticles();
+            initSlider();
+            animate();
+            updateHUD(0);
+        }
+
+        function initParticles() {
+            const geo = new THREE.BufferGeometry();
+            const count = 600;
+            const pos = new Float32Array(count * 3);
+
+            for(let i = 0; i < count; i++) {
+                pos[i * 3] = (Math.random() - 0.5) * 50;
+                pos[i * 3 + 1] = (Math.random() - 0.5) * 50;
+                pos[i * 3 + 2] = (Math.random() - 0.5) * 30;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.02,
+                color: 0xc9a962,
+                transparent: true,
+                opacity: 0.15,
+                blending: THREE.AdditiveBlending
+            });
+
+            const points = new THREE.Points(geo, mat);
+            scene.add(points);
+            scene.userData.particles = points;
+        }
+
+        function initSlider() {
+            sliderGroup = new THREE.Group();
+            scene.add(sliderGroup);
+
+            const loader = new THREE.TextureLoader();
+            const spacing = 8;
+
+            MEMORIES.forEach((data, i) => {
+                const group = new THREE.Group();
+
+                const dims = getPhotoDimensions(data.aspect);
+                const w = dims.w;
+                const h = dims.h;
+
+                const geometry = new THREE.PlaneGeometry(w, h);
+                const texture = loader.load(data.url);
+                texture.colorSpace = THREE.SRGBColorSpace;
+                const material = new THREE.MeshBasicMaterial({
+                    map: texture,
+                    side: THREE.FrontSide,
+                    toneMapped: false
+                });
+
+                const mesh = new THREE.Mesh(geometry, material);
+                group.add(mesh);
+
+                const frame = createLuxuryMinimalFrame(w, h, group, scene);
+
+                const sweepGeo = new THREE.PlaneGeometry(w, h);
+                const sweepMat = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0,
+                    blending: THREE.AdditiveBlending
+                });
+                const sweep = new THREE.Mesh(sweepGeo, sweepMat);
+                sweep.position.z = 0.01;
+                group.add(sweep);
+
+                group.position.x = i * spacing;
+                group.userData = { id: i, sweep: sweep, frame: frame, aspect: data.aspect };
+
+                photoMeshes.push(group);
+                sliderGroup.add(group);
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = clock.getElapsedTime();
+
+            currentIndex += (targetIndex - currentIndex) * 0.1;
+
+            const roundedIdx = Math.round(currentIndex);
+            if (roundedIdx !== lastDisplayedIndex) {
+                lastDisplayedIndex = roundedIdx;
+                updateHUD(roundedIdx % MEMORIES.length);
+            }
+
+            photoMeshes.forEach((group, i) => {
+                const dist = Math.abs(i - currentIndex);
+                const spacing = 7;
+                group.position.x = (i - currentIndex) * spacing;
+
+                const focus = Math.max(0, 1 - dist * 0.8);
+                const s = 1.0 + focus * 0.15;
+                group.scale.set(s, s, 1);
+                group.position.z = focus * 2;
+
+                group.position.y = Math.sin(time * 0.6 + i) * 0.06 + (mouse.y * focus * 0.2);
+                group.rotation.y = (mouse.x * focus * 0.12);
+                group.rotation.z = Math.sin(time * 0.3 + i) * 0.008;
+
+                const photoMesh = group.children[0];
+                if (photoMesh && photoMesh.material) {
+                    const opacity = Math.max(0.4, 1 - dist * 0.3);
+                    photoMesh.material.opacity = opacity;
+                    photoMesh.material.transparent = true;
+                }
+
+                const sweep = group.userData.sweep;
+                const frame = group.userData.frame;
+
+                if (focus > 0.5) {
+                    sweep.material.opacity = Math.pow(Math.sin(time * 1.5 + i) * 0.5 + 0.5, 4) * 0.15;
+                    
+                    // Animate the glow on focused frames
+                    if (frame && frame.userData.glow) {
+                        frame.userData.glow.material.opacity = focus * 0.08;
+                    }
+
+                    if (frame && frame.material) {
+                        frame.material.emissive = new THREE.Color(0xffd700);
+                        frame.material.emissiveIntensity = focus * 0.1;
+                    }
+                } else {
+                    sweep.material.opacity = 0;
+                    
+                    if (frame && frame.userData.glow) {
+                        frame.userData.glow.material.opacity = 0;
+                    }
+
+                    if (frame && frame.material) {
+                        frame.material.emissiveIntensity = 0;
+                    }
+                }
+            });
+
+            if (scene.userData.particles) {
+                scene.userData.particles.rotation.y += 0.001;
+                scene.userData.particles.rotation.z += 0.0005;
+            }
+
+            mouse.x += (targetMouse.x - mouse.x) * 0.05;
+            mouse.y += (targetMouse.y - mouse.y) * 0.05;
+
+            camera.position.x = mouse.x * 0.4;
+            camera.position.y = mouse.y * 0.4;
+            camera.lookAt(0, 0, 0);
+
+            renderer.render(scene, camera);
+        }
+
+        function updateHUD(idx) {
+            const actualIdx = ((idx % MEMORIES.length) + MEMORIES.length) % MEMORIES.length;
+            const data = MEMORIES[actualIdx];
+            const meta = document.getElementById('metadata');
+            const totalCount = MEMORIES.length;
+
+            meta.classList.remove('visible');
+
+            setTimeout(() => {
+                document.getElementById('m-title').innerText = data.title;
+                document.getElementById('m-loc').innerText = data.loc;
+                document.getElementById('counter').innerText = `${String(actualIdx + 1).padStart(2, '0')} / ${String(totalCount).padStart(2, '0')}`;
+                document.getElementById('progress-bar').style.width = `${((actualIdx + 1) / totalCount) * 100}%`;
+                meta.classList.add('visible');
+            }, 300);
+        }
+
+        /**
+         * EVENT HANDLERS
+         */
+        function onMouseMove(e) {
+            targetMouse.x = (e.clientX / window.innerWidth - 0.5) * 2;
+            targetMouse.y = -(e.clientY / window.innerHeight - 0.5) * 2;
+
+            cursorX = e.clientX;
+            cursorY = e.clientY;
+
+            const cursor = document.getElementById('custom-cursor');
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+        }
+
+        document.addEventListener('mouseover', (e) => {
+            if (e.target.matches('button, .gold-btn, a')) {
+                document.body.classList.add('cursor-hover');
+            }
+        });
+
+        document.addEventListener('mouseout', (e) => {
+            if (e.target.matches('button, .gold-btn, a')) {
+                document.body.classList.remove('cursor-hover');
+            }
+        });
+
+        async function startExperience() {
+            const startUI = document.getElementById('start-screen');
+            const hud = document.getElementById('hud');
+
+            startUI.style.opacity = '0';
+            setTimeout(() => {
+                startUI.style.display = 'none';
+                hud.style.opacity = '1';
+                initScene();
+                initHandTracking();
+            }, 1500);
+        }
+
+        function hideInstructions() {
+            document.getElementById('instructions').classList.remove('visible');
+        }
+
+        function dismissError() {
+            document.getElementById('error-msg').style.display = 'none';
+        }
+
+        window.hideInstructions = hideInstructions;
+        window.dismissError = dismissError;
+
+        window.addEventListener('resize', () => {
+            if (!camera) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('wheel', (e) => {
+            lastInteractionTime = Date.now();
+            targetIndex += e.deltaY * 0.002;
+            targetIndex = Math.max(0, Math.min(MEMORIES.length - 1, targetIndex));
+        });
+
+        window.addEventListener('keydown', (e) => {
+            lastInteractionTime = Date.now();
+            if (e.key === 'ArrowRight') {
+                targetIndex = Math.min(MEMORIES.length - 1, Math.round(targetIndex) + 1);
+            }
+            if (e.key === 'ArrowLeft') {
+                targetIndex = Math.max(0, Math.round(targetIndex) - 1);
+            }
+            if (e.key === 'Escape') {
+                hideInstructions();
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            stopCaptureInterval();
+        });
+
+        document.body.addEventListener('mousemove', onMouseMove);
+        document.getElementById('start-btn').addEventListener('click', startExperience);
+    </script>
+</body>
+</html>
